@@ -127,7 +127,7 @@ never installs anything. `pentrace doctor` shows what is missing and the `apt` c
 ### Releases
 
 CI does the following (GitHub has no Kali runner, so it uses Ubuntu, which is also Debian-based):
-- **Every push:** runs the tests (Python 3.12 and 3.13), builds the dashboard from source,
+- **Every push:** runs the tests (Python 3.12, 3.13 and 3.14), builds the dashboard from source,
   builds the wheel and sdist, and checks the wheel contains the UI, plugin files and report
   template.
 - **Then a smoke test:** installs that wheel and uses it end to end. It runs doctor, creates an

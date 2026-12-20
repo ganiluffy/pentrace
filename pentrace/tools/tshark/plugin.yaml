@@ -5,7 +5,7 @@ description: Packet capture analysis - protocols, conversations, DNS and HTTP.
 aliases: [wireshark]
 exes: [tshark]
 version_args: ["--version"]
-version_regex: 'TShark \(Wireshark\) (\S+)'
+version_regex: 'TShark \(Wireshark\) (\d+(?:\.\d+)+)'  # Kali prints '4.6.10.'
 help_args: ["--help"]
 doc_version: "4.x"
 url: https://www.wireshark.org/download.html

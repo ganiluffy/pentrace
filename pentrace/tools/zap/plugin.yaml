@@ -6,6 +6,7 @@ aliases: [zaproxy, owasp-zap]
 exes: [zaproxy, zap.sh]
 version_args: ["-version"]
 version_regex: '(\d+\.\d+\.\d+)'
+version_timeout: 90  # ZAP unpacks its add-ons on the first start, which can take a minute in a VM
 help_args: ["-help"]
 doc_version: "2.15"
 url: https://www.zaproxy.org/download/

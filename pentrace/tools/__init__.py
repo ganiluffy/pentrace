@@ -84,6 +84,7 @@ class Plugin(BaseModel):
     exes: list[str] = []
     version_args: list[str] = []  # empty = never execute (e.g. GUI-only apps)
     version_regex: str | None = None
+    version_timeout: int = 15  # seconds; Java tools (ZAP) start slowly, more so the first time
     help_args: list[str] = []  # for `pentrace manual <tool> --live`
     doc_version: str = ""  # tool version the metadata was written against
     url: str = ""

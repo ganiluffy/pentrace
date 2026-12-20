@@ -52,7 +52,7 @@ def test_live_capture_is_forbidden():
 
 def test_tshark_is_offline_and_needs_existing_pcap(Session_, settings, lab, tmp_path, monkeypatch):
     monkeypatch.setattr(plat, "find_executable", lambda spec: "tshark")
-    monkeypatch.setattr(plat, "tool_version", lambda path, args: (True, "TShark (Wireshark) 4.6.8"))
+    monkeypatch.setattr(plat, "tool_version", lambda *a: (True, "TShark (Wireshark) 4.6.8"))
     with Session_() as s:
         pv = intel.preview(
             s,

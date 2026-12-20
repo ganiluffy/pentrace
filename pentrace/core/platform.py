@@ -55,14 +55,14 @@ def find_executable(spec: Plugin) -> str | None:
     return next((found for exe in spec.exes if (found := shutil.which(exe))), None)
 
 
-def tool_version(path: str, args: list[str]) -> tuple[bool, str | None]:
+def tool_version(path: str, args: list[str], timeout: int = 15) -> tuple[bool, str | None]:
     """Run the version command. Returns (exited 0, first non-empty output line)."""
     try:
         out = subprocess.run(
             [path, *args],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=timeout,
             errors="replace",
         )
     except (OSError, subprocess.SubprocessError) as e:
@@ -88,7 +88,7 @@ def detect_tool(spec: Plugin) -> ToolStatus:
         return ToolStatus(spec, None, None)
     if not spec.version_args:  # GUI apps: presence is all we check
         return ToolStatus(spec, path, None, True)
-    ok, raw = tool_version(path, spec.version_args)
+    ok, raw = tool_version(path, spec.version_args, spec.version_timeout)
     return ToolStatus(spec, path, spec.short_version(raw) if ok else raw, ok)
 
 

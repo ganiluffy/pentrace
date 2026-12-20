@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]  # GitHub has no Kali runner; Ubuntu (Debian-based) is closest
-        python: ["3.12", "3.13"]
+        python: ["3.12", "3.13", "3.14"]  # Kali rolling ships 3.14
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
