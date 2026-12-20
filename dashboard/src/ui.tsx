@@ -1,5 +1,49 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Severity } from "./api";
+
+// --- Theme: "crt" (dark) or "print" (light) -----------------------------------------------------
+
+export type Theme = "crt" | "print";
+
+export function savedTheme(): Theme {
+  const t = localStorage.getItem("pentrace-theme");
+  if (t === "crt" || t === "print") return t;
+  return matchMedia("(prefers-color-scheme: light)").matches ? "print" : "crt";
+}
+
+export function useTheme(): [Theme, (t: Theme) => void] {
+  const [theme, set] = useState<Theme>(() => (document.documentElement.dataset.theme as Theme) || savedTheme());
+  return [
+    theme,
+    (t) => {
+      document.documentElement.dataset.theme = t;
+      localStorage.setItem("pentrace-theme", t);
+      set(t);
+    },
+  ];
+}
+
+export function ThemeSwitch() {
+  const [theme, setTheme] = useTheme();
+  const opt = (t: Theme, label: string) => (
+    <button
+      role="radio"
+      aria-checked={theme === t}
+      onClick={() => setTheme(t)}
+      className={`flex-1 px-2 py-1 text-[11px] tracking-widest transition-colors ${
+        theme === t ? "bg-accent text-ink" : "text-dim hover:text-fg"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div role="radiogroup" aria-label="Display" className="flex overflow-hidden rounded border border-line">
+      {opt("crt", "CRT")}
+      {opt("print", "PRINT")}
+    </div>
+  );
+}
 
 export const SEV_COLOR: Record<Severity, string> = {
   critical: "var(--color-sev-critical)",
@@ -30,15 +74,15 @@ const JOB_COLOR: Record<string, string> = {
   completed: "text-accent",
   failed: "text-sev-high",
   timeout: "text-sev-high",
-  cancelled: "text-sev-low",
-  interrupted: "text-sev-low",
+  cancelled: "text-amber",
+  interrupted: "text-amber",
   queued: "text-dim",
 };
 
 export function JobStatus({ status }: { status: string }) {
   return (
     <span className={`font-mono text-xs ${JOB_COLOR[status] ?? "text-dim"}`}>
-      {status === "running" ? "● " : ""}
+      {status === "running" ? <span className="pulse mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current align-middle" /> : ""}
       {status}
     </span>
   );
@@ -56,10 +100,13 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`rounded-lg border border-line bg-panel ${className}`}>
+    <section className={`rise min-w-0 rounded-md border border-line bg-panel ${className}`}>
       {title && (
-        <header className="flex items-center justify-between border-b border-line px-4 py-2.5">
-          <h2 className="text-xs font-semibold tracking-widest text-dim uppercase">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+          <h2 className="text-xs font-semibold tracking-widest text-dim uppercase">
+            <span className="text-accent">▸ </span>
+            {title}
+          </h2>
           {right}
         </header>
       )}
@@ -70,9 +117,9 @@ export function Card({
 
 export function Stat({ label, value, color }: { label: string; value: ReactNode; color?: string }) {
   return (
-    <div className="rounded-lg border border-line bg-panel px-4 py-3">
+    <div className="group rounded-md border border-line bg-panel px-4 py-3 transition-colors hover:border-accent/60">
       <div className="text-[11px] tracking-widest text-dim uppercase">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums" style={{ color }}>
+      <div className="glow mt-1 text-3xl font-bold tabular-nums" style={{ color }}>
         {value}
       </div>
     </div>
@@ -92,7 +139,7 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
             ))}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-b [&>tr]:border-line/60 [&_td]:px-3 [&_td]:py-2">
+        <tbody className="bands [&>tr]:border-b [&>tr]:border-line/60 [&>tr]:transition-colors [&_td]:px-3 [&_td]:py-2">
           {children}
         </tbody>
       </table>
@@ -106,7 +153,7 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function Loading({ error }: { error?: unknown }) {
   if (error) return <p className="text-sev-high text-sm">{String((error as Error).message ?? error)}</p>;
-  return <p className="text-sm text-dim">Loading…</p>;
+  return <p className="cursor text-sm text-dim">Loading</p>;
 }
 
 export function Button({
@@ -124,10 +171,10 @@ export function Button({
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`rounded border px-3 py-1.5 text-sm disabled:opacity-40 ${
+      className={`rounded border px-3 py-1.5 text-sm transition-colors disabled:opacity-40 ${
         primary
-          ? "border-accent bg-accent/15 text-accent hover:bg-accent/25"
-          : "border-line text-fg hover:bg-white/5"
+          ? "border-accent bg-accent/15 text-accent hover:bg-accent hover:text-ink"
+          : "border-line text-fg hover:border-accent/60 hover:bg-accent/10"
       }`}
     >
       {children}

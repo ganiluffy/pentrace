@@ -1,19 +1,61 @@
 @import "tailwindcss";
 
-/* Same palette as the terminal UI */
-@theme {
-  --color-ink: #0d1117;
-  --color-panel: #161b22;
-  --color-line: #2a313c;
-  --color-fg: #d6dde6;
-  --color-dim: #8b949e;
-  --color-accent: #4ade80;
-  --color-sev-critical: #b91c1c;
-  --color-sev-high: #ff6b6b;
-  --color-sev-medium: #fb923c;
-  --color-sev-low: #facc15;
-  --color-sev-info: #60a5fa;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+/* Two output devices, one console:
+   - CRT (dark): phosphor green on black glass, scanlines, amber for "needs attention".
+   - PRINT (light): green-bar continuous-form paper from a line printer, tractor-feed holes.
+   Utilities (bg-ink, text-accent, ...) read the --c-* variables, so the theme switch is one attribute. */
+@theme inline {
+  --color-ink: var(--c-bg);
+  --color-panel: var(--c-panel);
+  --color-line: var(--c-line);
+  --color-fg: var(--c-fg);
+  --color-dim: var(--c-dim);
+  --color-accent: var(--c-accent);
+  --color-amber: var(--c-amber);
+  --color-sev-critical: var(--c-critical);
+  --color-sev-high: var(--c-high);
+  --color-sev-medium: var(--c-medium);
+  --color-sev-low: var(--c-low);
+  --color-sev-info: var(--c-info);
+  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+  --font-sans: "Inter", "Cantarell", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root,
+[data-theme="crt"] {
+  color-scheme: dark;
+  --c-bg: #050a07;
+  --c-panel: #0a140e;
+  --c-line: #173322;
+  --c-fg: #c6f0d2;
+  --c-dim: #5f8a6c;
+  --c-accent: #3cf58a;
+  --c-amber: #ffb347;
+  --c-critical: #ff3b5c;
+  --c-high: #ff7a45;
+  --c-medium: #ffc145;
+  --c-low: #5cc8ff;
+  --c-info: #7e9a88;
+  --c-band: transparent;
+  --c-glow: 0 0 6px rgb(60 245 138 / 0.55);
+}
+
+[data-theme="print"] {
+  color-scheme: light;
+  --c-bg: #eef2e8;
+  --c-panel: #fbfcf8;
+  --c-line: #b9cdb5;
+  --c-fg: #102a1b;
+  --c-dim: #557461;
+  --c-accent: #0b7a43;
+  --c-amber: #9a5b00;
+  --c-critical: #c0142f;
+  --c-high: #c24a12;
+  --c-medium: #8a6400;
+  --c-low: #1c6fa8;
+  --c-info: #5a6e62;
+  --c-band: #e2eedc;
+  --c-glow: none;
 }
 
 html,
@@ -23,9 +65,191 @@ body,
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  background: var(--c-bg);
+  color: var(--c-fg);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
 }
 
-pre {
+pre,
+code {
   font-family: var(--font-mono);
+}
+
+/* Long human prose (descriptions, remediation) reads better in a sans face. */
+.prose-text {
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--c-accent);
+  color: var(--c-bg);
+}
+
+.glow {
+  text-shadow: var(--c-glow);
+}
+
+/* --- CRT: scanlines + vignette over the whole console (never blocks clicks) --- */
+[data-theme="crt"] .console::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / 0.45) 100%);
+}
+
+/* --- PRINT: tractor-feed holes down both edges of the paper --- */
+[data-theme="print"] .paper {
+  background:
+    radial-gradient(circle at 10px 12px, var(--c-bg) 3.5px, var(--c-line) 4px, transparent 4.5px) left top / 20px 24px repeat-y,
+    radial-gradient(circle at 10px 12px, var(--c-bg) 3.5px, var(--c-line) 4px, transparent 4.5px) right top / 20px 24px repeat-y,
+    var(--c-panel);
+  padding-left: 2.25rem;
+  padding-right: 2.25rem;
+}
+
+/* Green-bar paper: rows come in bands of three, like the printouts they imitate. */
+.bands > tr:nth-child(6n + 1),
+.bands > tr:nth-child(6n + 2),
+.bands > tr:nth-child(6n + 3) {
+  background: var(--c-band);
+}
+
+/* --- Motion -------------------------------------------------------------------------------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.rise {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > * {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.stagger > :nth-child(6) {
+  animation-delay: 300ms;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.cursor::after {
+  content: "▌";
+  margin-left: 2px;
+  animation: blink 1.05s steps(1) infinite;
+}
+
+@keyframes pulse-ring {
+  from {
+    box-shadow: 0 0 0 0 currentColor;
+  }
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+.pulse {
+  animation: pulse-ring 1.6s ease-out infinite;
+}
+
+/* Trace strip: the newest event types itself out. */
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.typed {
+  animation: type 0.6s steps(32, end) both;
+}
+
+/* Boot sequence: lines appear one by one, then the screen clears. */
+@keyframes boot-line {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes boot-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.boot {
+  animation: boot-out 0.35s ease-in 1.55s both;
+}
+.boot > p {
+  animation: boot-line 0.01s steps(1) both;
+}
+.boot > p:nth-child(1) {
+  animation-delay: 0.1s;
+}
+.boot > p:nth-child(2) {
+  animation-delay: 0.35s;
+}
+.boot > p:nth-child(3) {
+  animation-delay: 0.6s;
+}
+.boot > p:nth-child(4) {
+  animation-delay: 0.85s;
+}
+.boot > p:nth-child(5) {
+  animation-delay: 1.1s;
+}
+
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0.55;
+  }
+  96% {
+    opacity: 1;
+  }
+}
+[data-theme="crt"] .flicker {
+  animation: flicker 6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .boot {
+    display: none;
+  }
 }

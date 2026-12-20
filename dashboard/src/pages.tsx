@@ -39,8 +39,15 @@ type Nav = (route: string) => void;
 type PageProps = { assessment: string | null; go: Nav };
 
 const tooltipStyle = {
-  contentStyle: { background: "#161b22", border: "1px solid #2a313c", fontSize: 12 },
-  cursor: { fill: "rgba(255,255,255,0.04)" },
+  contentStyle: {
+    background: "var(--color-panel)",
+    border: "1px solid var(--color-line)",
+    color: "var(--color-fg)",
+    fontSize: 12,
+    fontFamily: "var(--font-mono)",
+  },
+  labelStyle: { color: "var(--color-fg)" },
+  cursor: { fill: "var(--color-accent)", fillOpacity: 0.08 },
 };
 
 // --- Overview ---------------------------------------------------------------------------------
@@ -68,10 +75,10 @@ export function OverviewPage({ assessment, go }: PageProps) {
   const running = o.jobs.running ?? 0;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Findings" value={total} />
         <Stat label="Critical + High" value={o.severity.critical + o.severity.high} color={SEV_COLOR.high} />
-        <Stat label="Awaiting review" value={o.status.new ?? 0} color={SEV_COLOR.low} />
+        <Stat label="Awaiting review" value={o.status.new ?? 0} color="var(--color-amber)" />
         <Stat label="Confirmed" value={o.status.confirmed ?? 0} color="var(--color-accent)" />
         <Stat label="Hosts / services" value={`${o.assets} / ${o.services}`} />
         <Stat label="Jobs running" value={running} color={running ? SEV_COLOR.info : undefined} />
@@ -82,10 +89,10 @@ export function OverviewPage({ assessment, go }: PageProps) {
           <div className="h-56">
             <ResponsiveContainer>
               <BarChart data={sevData} margin={{ left: -20 }}>
-                <XAxis dataKey="name" stroke="#8b949e" fontSize={12} tickLine={false} />
-                <YAxis allowDecimals={false} stroke="#8b949e" fontSize={12} tickLine={false} />
+                <XAxis dataKey="name" stroke="var(--color-dim)" fontSize={12} tickLine={false} />
+                <YAxis allowDecimals={false} stroke="var(--color-dim)" fontSize={12} tickLine={false} />
                 <Tooltip {...tooltipStyle} />
-                <Bar dataKey="value" name="findings" radius={[3, 3, 0, 0]}>
+                <Bar dataKey="value" name="findings" radius={[2, 2, 0, 0]} animationDuration={700}>
                   {sevData.map((d) => (
                     <Cell key={d.name} fill={SEV_COLOR[d.name as keyof typeof SEV_COLOR]} />
                   ))}
@@ -99,10 +106,10 @@ export function OverviewPage({ assessment, go }: PageProps) {
             <div className="h-56">
               <ResponsiveContainer>
                 <BarChart data={toolData} layout="vertical" margin={{ left: 10 }}>
-                  <XAxis type="number" allowDecimals={false} stroke="#8b949e" fontSize={12} />
-                  <YAxis type="category" dataKey="name" stroke="#8b949e" fontSize={12} width={70} />
+                  <XAxis type="number" allowDecimals={false} stroke="var(--color-dim)" fontSize={12} />
+                  <YAxis type="category" dataKey="name" stroke="var(--color-dim)" fontSize={12} width={70} />
                   <Tooltip {...tooltipStyle} />
-                  <Bar dataKey="value" name="findings" fill="#4ade80" radius={[0, 3, 3, 0]} />
+                  <Bar dataKey="value" name="findings" fill="var(--color-accent)" radius={[0, 2, 2, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -163,7 +170,7 @@ function FindingRows({ rows, go, selected }: { rows: Finding[]; go: Nav; selecte
         <tr
           key={f.code}
           onClick={() => go(`/findings/${f.code}`)}
-          className={`cursor-pointer hover:bg-white/[0.03] ${selected === f.code ? "bg-white/[0.06]" : ""}`}
+          className={`cursor-pointer hover:bg-accent/[0.06] ${selected === f.code ? "bg-accent/10" : ""}`}
         >
           <td className="font-mono text-xs whitespace-nowrap text-dim">{f.code}</td>
           <td>
@@ -174,7 +181,7 @@ function FindingRows({ rows, go, selected }: { rows: Finding[]; go: Nav; selecte
             {where(f)}
           </td>
           <td className="text-dim">{f.tool}</td>
-          <td className={f.status === "new" ? "text-sev-low" : ""}>{f.status}</td>
+          <td className={f.status === "new" ? "text-amber" : ""}>{f.status}</td>
           <td className="tabular-nums text-dim">{f.seen_count}</td>
         </tr>
       ))}
@@ -187,7 +194,7 @@ function JobRows({ rows, go }: { rows: Job[]; go: Nav }) {
   return (
     <Table head={["Job", "Tool", "Profile", "Status", "Impact", "Started", "Exit"]}>
       {rows.map((j) => (
-        <tr key={j.code} onClick={() => go(`/jobs/${j.code}`)} className="cursor-pointer hover:bg-white/[0.03]">
+        <tr key={j.code} onClick={() => go(`/jobs/${j.code}`)} className="cursor-pointer hover:bg-accent/[0.06]">
           <td className="font-mono text-xs whitespace-nowrap text-dim">{j.code}</td>
           <td>{j.tool}</td>
           <td>{j.profile}</td>
@@ -274,7 +281,7 @@ function FindingDetailCard({ id, go }: { id: string; go: Nav }) {
     text && (
       <div>
         <h3 className="mb-1 text-[11px] tracking-widest text-dim uppercase">{label}</h3>
-        <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{text}</p>
+        <p className="prose-text text-sm leading-relaxed whitespace-pre-wrap break-words">{text}</p>
       </div>
     );
   return (
@@ -316,7 +323,7 @@ function FindingDetailCard({ id, go }: { id: string; go: Nav }) {
             <button
               key={e.code}
               onClick={() => go(`/evidence/${e.code}`)}
-              className="mr-2 mb-1 rounded border border-line px-2 py-0.5 font-mono text-xs hover:bg-white/5"
+              className="mr-2 mb-1 rounded border border-line px-2 py-0.5 font-mono text-xs hover:bg-accent/10"
             >
               {e.code} {e.kind} {e.intact ? "✓" : <span className="text-sev-high">modified!</span>}
             </button>
@@ -435,14 +442,14 @@ function JobDetailCard({ id, go, live }: { id: string; go: Nav; live: string[] }
           {lines.length ? lines.join("\n") : "(no output yet)"}
         </pre>
         {j.stderr.length > 0 && (
-          <pre className="max-h-32 overflow-auto rounded bg-ink p-3 text-xs text-sev-low">{j.stderr.join("\n")}</pre>
+          <pre className="max-h-32 overflow-auto rounded bg-ink p-3 text-xs text-amber">{j.stderr.join("\n")}</pre>
         )}
         <div className="flex flex-wrap gap-2">
           {j.evidence.map((e) => (
             <button
               key={e.code}
               onClick={() => go(`/evidence/${e.code}`)}
-              className="rounded border border-line px-2 py-0.5 font-mono text-xs hover:bg-white/5"
+              className="rounded border border-line px-2 py-0.5 font-mono text-xs hover:bg-accent/10"
             >
               {e.code} {e.kind} · {bytes(e.size)}
             </button>
@@ -471,7 +478,7 @@ export function EvidencePage({ assessment, go, id }: PageProps & { id?: string }
         ) : (
           <Table head={["ID", "Kind", "Tool", "Job", "Size", "SHA-256", "Created"]}>
             {q.data.map((e) => (
-              <tr key={e.code} onClick={() => go(`/evidence/${e.code}`)} className="cursor-pointer hover:bg-white/[0.03]">
+              <tr key={e.code} onClick={() => go(`/evidence/${e.code}`)} className="cursor-pointer hover:bg-accent/[0.06]">
                 <td className="font-mono text-xs whitespace-nowrap text-dim">{e.code}</td>
                 <td>{e.kind}</td>
                 <td>{e.tool}</td>
@@ -556,7 +563,7 @@ export function AssessmentsPage({ assessment, pick }: PageProps & { pick: (code:
               <td className="font-mono text-xs whitespace-nowrap text-dim">{a.code}</td>
               <td>
                 {a.name} {a.active && <span className="ml-1 text-xs text-accent">(active)</span>}
-                {a.is_lab && <span className="ml-1 text-xs text-sev-low">lab</span>}
+                {a.is_lab && <span className="ml-1 text-xs text-amber">lab</span>}
               </td>
               <td>{a.organization}</td>
               <td className="max-w-72 truncate font-mono text-xs" title={a.targets.join(", ")}>
@@ -637,7 +644,7 @@ export function ReportsPage({ assessment, go }: PageProps) {
           Download PDF
         </Button>
       </div>
-      {msg && <p className="mt-3 text-sm text-sev-low">{msg}</p>}
+      {msg && <p className="mt-3 text-sm text-amber">{msg}</p>}
       <div className="mt-6 max-w-3xl">
         <p className="mb-2 text-sm text-dim">
           Executive summary: written by the AI from the findings (false positives excluded), citing finding and

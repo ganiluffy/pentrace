@@ -43,7 +43,7 @@ export function AiPanel({ path, go }: { path: string; go: (route: string) => voi
     <button
       key={r}
       onClick={() => go(r.startsWith("F-") ? `/findings/${r}` : `/evidence/${r}`)}
-      className="ml-1 rounded border border-line px-1 font-mono text-[11px] text-dim hover:bg-white/5"
+      className="ml-1 rounded border border-line px-1 font-mono text-[11px] text-dim hover:bg-accent/10"
     >
       {r}
     </button>
