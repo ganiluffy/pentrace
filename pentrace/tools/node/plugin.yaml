@@ -1,0 +1,9 @@
+name: node
+display: Node.js
+category: dashboard
+description: Builds the React dashboard (Milestone 7).
+exes: [node]
+version_args: ["--version"]
+version_regex: 'v?(\S+)'
+url: https://nodejs.org/
+apt: nodejs

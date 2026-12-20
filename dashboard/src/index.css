@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Same palette as the terminal UI */
+@theme {
+  --color-ink: #0d1117;
+  --color-panel: #161b22;
+  --color-line: #2a313c;
+  --color-fg: #d6dde6;
+  --color-dim: #8b949e;
+  --color-accent: #4ade80;
+  --color-sev-critical: #b91c1c;
+  --color-sev-high: #ff6b6b;
+  --color-sev-medium: #fb923c;
+  --color-sev-low: #facc15;
+  --color-sev-info: #60a5fa;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+
+pre {
+  font-family: var(--font-mono);
+}

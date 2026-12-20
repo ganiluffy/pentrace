@@ -1,0 +1,317 @@
+name: nmap
+display: Nmap
+category: network
+description: Network discovery, port scanning and service/version detection.
+exes: [nmap]
+version_args: ["--version"]
+version_regex: 'Nmap version (\S+)'
+help_args: ["--help"]
+doc_version: "7.9x"
+url: https://nmap.org/download.html
+apt: nmap
+base_impact: low
+capabilities: [host-discovery, port-scan, service-detection, os-detection, xml-output]
+
+manual:
+  overview: >-
+    Nmap ("Network Mapper") is the standard open-source tool for network discovery and
+    security auditing. It sends crafted packets to determine which hosts are up, which ports
+    are open, which services and versions run behind them, and (optionally) which operating
+    system a host runs.
+  purpose: >-
+    In an assessment, Nmap builds the asset inventory: live hosts, open ports and services.
+    Everything later (web testing, vulnerability checks) starts from this inventory.
+  syntax: "nmap [Scan Type(s)] [Options] {target specification}"
+  install: Pre-installed. Otherwise sudo apt install nmap
+  output: >-
+    Normal output lists each host, then a PORT / STATE / SERVICE (/ VERSION with -sV) table.
+    PENTRACE always also saves XML (-oX), which it parses into assets and services.
+  interpretation: >-
+    open = an application accepts connections. closed = reachable but nothing listening.
+    filtered = a firewall dropped the probes, state unknown. "open|filtered" (UDP) = no answer,
+    could be either. Versions from -sV are best-effort fingerprints: confirm before reporting.
+  troubleshooting:
+    - "'You requested a scan type which requires root privileges' - -sS, -sU and -O need raw packets. Kali's /usr/bin/nmap handles this for normal users; elsewhere use sudo or -sT."
+    - "'Note: Host seems down' - the host blocks ping probes. -Pn skips discovery (slower, scans every target)."
+    - "Very slow scans - reduce ports (-F / --top-ports) or raise timing to -T4 on reliable LANs."
+  security: >-
+    Port scans are visible to IDS/IPS and logged by firewalls. Only scan hosts in an authorized
+    assessment. Version and OS detection send extra probes; NSE scripts can be intrusive.
+  related: [tshark, nuclei, whatweb]
+  examples:
+    - cmd: nmap -sn 192.168.56.0/24
+      note: Ping scan - which hosts are up, no port scan.
+    - cmd: nmap -sT -F 192.168.56.10
+      note: TCP connect scan of the 100 most common ports (no admin rights needed).
+    - cmd: nmap -sV -p 22,80,443 192.168.56.10
+      note: Identify the software and versions on three ports.
+    - cmd: nmap -sT -p 1-65535 -T4 --open 192.168.56.10
+      note: All TCP ports, faster timing, show only open ports.
+  references:
+    - https://nmap.org/book/man.html
+    - https://nmap.org/book/man-port-scanning-techniques.html
+    - https://nmap.org/book/man-version-detection.html
+
+positional:
+  flags: ["<target>"]
+  value: target
+  summary: Target host, IP address or CIDR range
+  detail: Must be inside the active assessment's scope. Hostnames are resolved and every resolved address is checked.
+  impact: low
+  source: https://nmap.org/book/man-target-specification.html
+
+args:
+  # --- host discovery
+  - flags: ["-sn"]
+    summary: Ping scan - host discovery only, no port scan
+    detail: Finds which hosts are up using ICMP echo, TCP SYN/ACK probes and (on local networks) ARP. Lightest scan Nmap offers.
+    impact: passive
+    source: https://nmap.org/book/man-host-discovery.html
+  - flags: ["-Pn"]
+    summary: Skip host discovery - treat every target as online
+    detail: Useful when hosts block ping. Every address is port-scanned even if nothing is there, which is slower on large ranges.
+    impact: low
+    source: https://nmap.org/book/man-host-discovery.html
+  - flags: ["-n"]
+    summary: Never do reverse DNS resolution
+    detail: Faster and quieter - no DNS lookups for discovered IPs.
+    impact: passive
+    source: https://nmap.org/book/man-host-discovery.html
+  # --- scan techniques
+  - flags: ["-sS"]
+    summary: TCP SYN ("half-open") scan
+    detail: Sends SYN, reads the reply, never completes the handshake. Default when run with privileges. Needs raw packets (root, or Kali's Nmap as a normal user).
+    impact: low
+    privileged: true
+    source: https://nmap.org/book/man-port-scanning-techniques.html
+  - flags: ["-sT"]
+    summary: TCP connect scan
+    detail: Uses the operating system's normal connect() call. Works without root; completed connections may appear in service logs.
+    impact: low
+    source: https://nmap.org/book/man-port-scanning-techniques.html
+  - flags: ["-sU"]
+    summary: UDP scan
+    detail: Probes UDP ports (DNS 53, SNMP 161, ...). Slow because closed UDP ports often do not answer. Needs raw packets (root, or Kali's Nmap as a normal user).
+    impact: moderate
+    privileged: true
+    source: https://nmap.org/book/man-port-scanning-techniques.html
+  # --- ports
+  - flags: ["-p"]
+    value: ports
+    metavar: "<ports>"
+    attached: true
+    summary: Scan only these ports
+    detail: Comma-separated ports and ranges, e.g. 22,80,443 or 1-1024. PENTRACE accepts numeric ports and ranges.
+    impact: low
+    source: https://nmap.org/book/man-port-specification.html
+  - flags: ["-F"]
+    summary: Fast mode - the 100 most common ports
+    detail: Scans the top 100 ports from nmap-services instead of the default top 1000.
+    impact: low
+    source: https://nmap.org/book/man-port-specification.html
+  - flags: ["--top-ports"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 65535
+    summary: Scan the n most common ports
+    impact: low
+    source: https://nmap.org/book/man-port-specification.html
+  # --- service / version / os
+  - flags: ["-sV"]
+    summary: Service and version detection
+    detail: After finding open ports, sends probes to identify the application and its version (e.g. "OpenSSH 8.9p1"). More traffic than a plain port scan; results are fingerprints, not proof.
+    impact: moderate
+    source: https://nmap.org/book/man-version-detection.html
+  - flags: ["--version-intensity"]
+    value: int
+    metavar: "<0-9>"
+    min: 0
+    max: 9
+    summary: How many version probes to try (0 light - 9 all)
+    detail: Higher values identify more services but send more probes. Default is 7.
+    impact: moderate
+    source: https://nmap.org/book/man-version-detection.html
+  - flags: ["-O"]
+    summary: Operating-system detection
+    detail: Fingerprints the TCP/IP stack with unusual packets. Needs raw packets (Kali's Nmap allows it for normal users) and at least one open and one closed port for good results.
+    impact: intrusive
+    privileged: true
+    source: https://nmap.org/book/man-os-detection.html
+  - flags: ["-A"]
+    summary: Aggressive - OS detection, version detection, default scripts and traceroute
+    detail: Shortcut for -O -sV -sC --traceroute. Noisy; only with intrusive testing permitted.
+    impact: intrusive
+    privileged: true
+    source: https://nmap.org/book/man-misc-options.html
+  # --- scripts
+  - flags: ["-sC"]
+    summary: Run the "default" NSE script category
+    detail: Equivalent to --script=default. Default scripts are chosen to be safe and useful but still send extra requests.
+    impact: moderate
+    source: https://nmap.org/book/man-nse.html
+  - flags: ["--script"]
+    value: list
+    metavar: "<categories|scripts>"
+    pattern: '^[a-z0-9_,-]+$'
+    summary: Run NSE scripts by category or name
+    detail: Comma-separated categories or script names, e.g. safe or http-title. PENTRACE blocks the exploit, dos, brute, malware and fuzzer categories; intrusive and vuln require intrusive permission.
+    impact: moderate
+    blocked_values: [exploit, dos, brute, malware, fuzzer]
+    intrusive_values: [intrusive, vuln]
+    source: https://nmap.org/book/nse-usage.html
+  # --- timing
+  - flags: ["-T"]
+    value: int
+    metavar: "<0-5>"
+    attached: true
+    min: 0
+    max: 5
+    summary: Timing template (0 paranoid - 5 insane)
+    detail: -T3 is the default. -T4 suits reliable LANs. -T5 can miss ports and overload fragile hosts.
+    impact: low
+    source: https://nmap.org/book/man-performance.html
+  - flags: ["--max-rate"]
+    value: int
+    metavar: "<packets/s>"
+    min: 1
+    max: 10000
+    summary: Never send more than this many packets per second
+    impact: passive
+    source: https://nmap.org/book/man-performance.html
+  - flags: ["--min-rate"]
+    value: int
+    metavar: "<packets/s>"
+    min: 1
+    max: 10000
+    summary: Send at least this many packets per second
+    detail: Raising the floor makes scans faster and louder.
+    impact: moderate
+    source: https://nmap.org/book/man-performance.html
+  - flags: ["--max-retries"]
+    value: int
+    metavar: "<n>"
+    min: 0
+    max: 10
+    summary: Maximum probe retransmissions per port
+    impact: passive
+    source: https://nmap.org/book/man-performance.html
+  - flags: ["--host-timeout"]
+    value: duration
+    metavar: "<time>"
+    summary: Give up on a host after this long (e.g. 30m)
+    impact: passive
+    source: https://nmap.org/book/man-performance.html
+  - flags: ["--scan-delay"]
+    value: duration
+    metavar: "<time>"
+    summary: Wait this long between probes (e.g. 500ms)
+    impact: passive
+    source: https://nmap.org/book/man-performance.html
+  # --- output
+  - flags: ["--open"]
+    summary: Only show open (or possibly open) ports
+    impact: passive
+    source: https://nmap.org/book/man-output.html
+  - flags: ["--reason"]
+    summary: Show why each port has its state (e.g. syn-ack)
+    impact: passive
+    source: https://nmap.org/book/man-output.html
+  - flags: ["-v", "-vv"]
+    summary: Increase verbosity
+    impact: passive
+    source: https://nmap.org/book/man-output.html
+  - flags: ["--stats-every"]
+    value: duration
+    metavar: "<time>"
+    summary: Print progress every interval (e.g. 5s)
+    detail: PENTRACE uses this to show real progress while a scan runs.
+    impact: passive
+    source: https://nmap.org/book/man-output.html
+  - flags: ["-oX"]
+    value: path
+    metavar: "<file>"
+    summary: Write XML output to a file
+    detail: Managed by PENTRACE - it stores the XML as hashed evidence and parses it.
+    impact: passive
+    managed: true
+    source: https://nmap.org/book/man-output.html
+  - flags: ["-oN", "-oG", "-oA"]
+    value: path
+    metavar: "<file>"
+    summary: Write normal / grepable / all output formats to files
+    detail: Managed by PENTRACE so all output ends up in the evidence store.
+    impact: passive
+    managed: true
+    source: https://nmap.org/book/man-output.html
+  - flags: ["-iL"]
+    value: path
+    metavar: "<file>"
+    summary: Read targets from a file
+    detail: Not accepted from users - targets in a file would bypass PENTRACE's scope check.
+    impact: low
+    managed: true
+    source: https://nmap.org/book/man-target-specification.html
+  - flags: ["-6"]
+    summary: Enable IPv6 scanning
+    impact: low
+    source: https://nmap.org/book/man-misc-options.html
+  # --- evasion: documented so users get an explanation, but never allowed
+  - flags: ["-D"]
+    value: text
+    metavar: "<decoys>"
+    summary: Decoy scan - hide among spoofed source addresses
+    detail: Firewall/IDS evasion. Not supported by PENTRACE - authorized assessments do not need to hide.
+    impact: forbidden
+    source: https://nmap.org/book/man-bypass-firewalls-ids.html
+  - flags: ["-S"]
+    value: text
+    metavar: "<ip>"
+    summary: Spoof the source address
+    detail: Evasion technique. Not supported by PENTRACE.
+    impact: forbidden
+    source: https://nmap.org/book/man-bypass-firewalls-ids.html
+  - flags: ["-f"]
+    summary: Fragment packets
+    detail: Evasion technique. Not supported by PENTRACE.
+    impact: forbidden
+    source: https://nmap.org/book/man-bypass-firewalls-ids.html
+  - flags: ["--spoof-mac"]
+    value: text
+    metavar: "<mac>"
+    summary: Spoof the MAC address
+    detail: Evasion technique. Not supported by PENTRACE.
+    impact: forbidden
+    source: https://nmap.org/book/man-bypass-firewalls-ids.html
+
+profiles:
+  - id: discovery
+    title: Host discovery
+    description: Which hosts in scope are up? No ports are scanned.
+    args: ["-sn", "-v", "--stats-every", "5s", "-oX", "{output}", "{target}"]
+    output_ext: xml
+    next: Run the "quick" profile against the hosts that are up.
+  - id: quick
+    title: Quick TCP scan
+    description: The 100 most common TCP ports using a connect scan (no admin rights needed).
+    args: ["-sT", "-v", "-F", "-T3", "--open", "--stats-every", "5s", "-oX", "{output}", "{target}"]
+    output_ext: xml
+    next: Run the "services" profile on the open ports to identify software versions.
+  - id: services
+    title: Service and version detection
+    description: Identify software and versions on chosen ports.
+    args: ["-sT", "-v", "-sV", "-p", "{ports}", "-T3", "--stats-every", "5s", "-oX", "{output}", "{target}"]
+    defaults: {ports: "22,80,443"}
+    output_ext: xml
+    next: Web services (80/443/8080...) can go to Web Application Testing; other versions can be checked with Nuclei.
+  - id: full
+    title: Full TCP port scan
+    description: All 65535 TCP ports. Takes longer; finds services on unusual ports.
+    args: ["-sT", "-v", "-p", "1-65535", "-T3", "--open", "--stats-every", "10s", "-oX", "{output}", "{target}"]
+    output_ext: xml
+    next: Run "services" on any newly found ports.
+  - id: os
+    title: OS detection
+    description: Fingerprint the operating system. Needs intrusive permission (Kali's Nmap needs no sudo for it).
+    args: ["-O", "-v", "-sV", "-T3", "--stats-every", "5s", "-oX", "{output}", "{target}"]
+    output_ext: xml

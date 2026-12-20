@@ -1,0 +1,41 @@
+name: burp
+display: Burp Suite
+category: web
+description: Intercepting proxy and web testing platform (GUI). PENTRACE integrates via extension and report import.
+aliases: [burpsuite]
+exes: [burpsuite]
+version_args: []  # GUI application - PENTRACE never launches it just to read a version
+url: https://portswigger.net/burp/releases
+apt: burpsuite
+base_impact: low
+capabilities: [proxy, manual-testing, report-import, extension]
+
+manual:
+  overview: >-
+    Burp Suite (PortSwigger) is the most widely used manual web-testing tool: an
+    intercepting proxy plus Repeater, Intruder, Decoder and - in Professional - an automated
+    scanner. It is a desktop GUI, not a command-line tool.
+  purpose: >-
+    Manual testing and evidence capture. PENTRACE imports Burp issues and HTTP
+    request/response evidence so they sit next to findings from other tools.
+  syntax: "GUI application - used through the PENTRACE Burp extension or report import"
+  install: Burp Suite Community is pre-installed (burpsuite).
+  output: >-
+    Issues (name, severity, confidence, URL, request/response evidence) inside the Burp
+    project. Professional can export XML/HTML reports; the scanner is Professional-only.
+  interpretation: >-
+    Burp severity and confidence are kept as-is on import. Imported issues start as "New";
+    manual confirmation in Burp is the strongest evidence PENTRACE can hold.
+  troubleshooting:
+    - "Browser traffic not appearing - set the browser proxy to 127.0.0.1:8080 or use Burp's built-in browser."
+    - "Port 8080 conflict with ZAP - run them on different ports."
+  security: >-
+    Intercepted traffic contains session cookies and credentials - treat Burp projects as
+    sensitive evidence. Keep the proxy listener on 127.0.0.1.
+  related: [zap, sqlmap]
+  examples:
+    - cmd: "pentrace import burp report.xml"
+      note: Import a Burp XML issue export (Report selected issues -> XML).
+  references:
+    - https://portswigger.net/burp/documentation
+    - https://portswigger.net/burp/documentation/desktop/extend-burp/extensions/creating

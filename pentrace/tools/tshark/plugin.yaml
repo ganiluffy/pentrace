@@ -1,0 +1,161 @@
+name: tshark
+display: TShark (Wireshark CLI)
+category: network
+description: Packet capture analysis - protocols, conversations, DNS and HTTP.
+aliases: [wireshark]
+exes: [tshark]
+version_args: ["--version"]
+version_regex: 'TShark \(Wireshark\) (\S+)'
+help_args: ["--help"]
+doc_version: "4.x"
+url: https://www.wireshark.org/download.html
+apt: tshark
+base_impact: passive
+offline: true  # reads capture files only, never sends traffic
+capabilities: [pcap-import, protocol-stats, dns-analysis, http-analysis, conversations]
+
+manual:
+  overview: >-
+    TShark is the command-line version of Wireshark. It reads capture files (pcap/pcapng) or
+    captures live traffic, decodes hundreds of protocols and prints packets, fields or
+    statistics.
+  purpose: >-
+    Analyse traffic captured during an assessment: which hosts talked, which protocols were
+    used, which DNS names were resolved and which HTTP requests were made - and keep the
+    capture as evidence.
+  syntax: "tshark -r <file.pcap> [-Y <display filter>] [-T fields -e <field>] [-q -z <stat>]"
+  install: Pre-installed. Otherwise sudo apt install tshark
+  output: >-
+    Default: one summary line per packet. -T fields -e prints chosen fields as columns.
+    -q -z prints only the requested statistics table (protocol hierarchy, conversations...).
+  interpretation: >-
+    Protocol hierarchy shows what share of traffic each protocol makes up. Conversations
+    show who talked to whom and how much. Cleartext protocols (HTTP, FTP, Telnet) seen in a
+    capture are findings on their own.
+  troubleshooting:
+    - "'The file ... isn't a capture file' - check the file is pcap/pcapng."
+    - "Display filter errors - filters use Wireshark syntax, e.g. http.request && ip.addr==10.0.0.5."
+    - "Live capture permission denied - Linux users must be in the wireshark group or use sudo."
+  security: >-
+    Reading a capture file is fully passive. Captures can contain passwords, cookies and
+    personal data - PENTRACE treats them as sensitive evidence. Live capture is only allowed
+    on networks you are authorized to monitor.
+  related: [nmap]
+  examples:
+    - cmd: tshark -r capture.pcap -q -z io,phs
+      note: Protocol hierarchy statistics.
+    - cmd: tshark -r capture.pcap -q -z conv,tcp
+      note: TCP conversations between hosts.
+    - cmd: tshark -r capture.pcap -Y dns -T fields -e dns.qry.name
+      note: List DNS names that were queried.
+  references:
+    - https://www.wireshark.org/docs/man-pages/tshark.html
+    - https://www.wireshark.org/docs/dfref/
+
+args:
+  - flags: ["-r"]
+    value: path
+    metavar: "<file>"
+    summary: Read packets from a capture file (pcap/pcapng)
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-Y"]
+    value: text
+    metavar: "<display filter>"
+    summary: Only show packets matching a Wireshark display filter
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-T"]
+    value: choice
+    metavar: "<format>"
+    choices: [fields, json, ek, pdml, psml, tabs, text]
+    summary: Output format
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-e"]
+    value: text
+    metavar: "<field>"
+    pattern: '^[A-Za-z0-9_.]+$'
+    summary: Field to print with -T fields (repeatable), e.g. ip.src
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-q"]
+    summary: Quiet - do not print packets (use with -z)
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-z"]
+    value: text
+    metavar: "<statistics>"
+    pattern: '^[A-Za-z0-9_.,:/-]+$'
+    summary: Collect statistics, e.g. io,phs or conv,tcp or http,tree
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-c"]
+    value: int
+    metavar: "<count>"
+    min: 1
+    max: 100000000
+    summary: Stop after this many packets
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-n"]
+    summary: Disable name resolution
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-V"]
+    summary: Print full packet details
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-2"]
+    summary: Two-pass analysis (needed by some statistics and reassembly)
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-D"]
+    summary: List capture interfaces
+    impact: passive
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-i"]
+    value: text
+    metavar: "<interface>"
+    pattern: '^[A-Za-z0-9_.:{}\\-]+$'
+    summary: Capture live from this interface
+    detail: >-
+      Live capture records everyone's traffic on that network segment, and a capture cannot be
+      limited to the assessment's scope reliably. PENTRACE therefore only analyses capture files:
+      capture with Wireshark or tcpdump where monitoring is authorized, then analyse the file with -r.
+    impact: forbidden
+    privileged: true
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+  - flags: ["-w"]
+    value: path
+    metavar: "<file>"
+    summary: Write captured packets to a file
+    detail: Managed by PENTRACE (evidence store).
+    managed: true
+    source: https://www.wireshark.org/docs/man-pages/tshark.html
+
+profiles:
+  - id: protocols
+    title: Protocol hierarchy
+    description: Which protocols appear in the capture and how much traffic each carries.
+    args: ["-r", "{pcap}", "-q", "-z", "io,phs"]
+    next: Look for cleartext protocols (HTTP, FTP, Telnet) and unexpected services.
+  - id: conversations
+    title: TCP conversations
+    description: Who talked to whom over TCP, with packet and byte counts.
+    args: ["-r", "{pcap}", "-q", "-z", "conv,tcp"]
+  - id: dns
+    title: DNS queries
+    description: Names queried and the addresses returned.
+    args: ["-r", "{pcap}", "-Y", "dns.flags.response == 1", "-T", "fields", "-e", "dns.qry.name", "-e", "dns.a"]
+  - id: http
+    title: HTTP requests
+    description: Host, method and URI of every HTTP request.
+    args: ["-r", "{pcap}", "-Y", "http.request", "-T", "fields", "-e", "http.host", "-e", "http.request.method", "-e", "http.request.uri"]
+  - id: cleartext
+    title: Cleartext credentials
+    description: >-
+      Packets that carry logins in cleartext - FTP PASS, HTTP Basic auth, POP3 PASS, IMAP LOGIN,
+      SMTP AUTH. Only addresses, ports and frame numbers are printed; the secrets stay in the capture.
+    args: ["-r", "{pcap}", "-n", "-Y", 'ftp.request.command == "PASS" || http.authbasic || pop.request.command == "PASS" || imap.request.command == "LOGIN" || smtp.req.command == "AUTH"', "-T", "fields", "-e", "frame.number", "-e", "ip.src", "-e", "ipv6.src", "-e", "ip.dst", "-e", "ipv6.dst", "-e", "tcp.dstport", "-e", "_ws.col.protocol"]
+    next: Confirm each finding in Wireshark (frame numbers are in the description), then recommend encrypted protocols.

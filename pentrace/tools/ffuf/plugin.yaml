@@ -1,0 +1,235 @@
+name: ffuf
+display: FFUF
+category: web
+description: Fast web fuzzer for content and endpoint discovery.
+exes: [ffuf]
+version_args: ["-V"]
+version_regex: 'version:?\s*v?(\S+)'
+help_args: ["-h"]
+doc_version: "2.1"
+url: https://github.com/ffuf/ffuf/releases
+apt: ffuf
+base_impact: moderate
+capabilities: [content-discovery, rate-limit, json-output]
+
+manual:
+  overview: >-
+    ffuf ("Fuzz Faster U Fool") replaces the keyword FUZZ in a request with every word from
+    a wordlist and reports the responses that match your filters. Used to discover hidden
+    files, directories, API endpoints, parameters and virtual hosts.
+  purpose: >-
+    Find endpoints that are not linked from the application (admin pages, backups, APIs) so
+    they can be tested.
+  syntax: "ffuf -u <url-with-FUZZ> -w <wordlist> [options]"
+  install: sudo apt install ffuf
+  output: >-
+    One line per match: the word, status code, size, words, lines and duration. With -json or
+    -of json the same data is machine-readable; PENTRACE parses it into endpoints.
+  interpretation: >-
+    200 = exists and readable; 301/302 = exists, redirects; 401/403 = exists but protected
+    (often interesting); many identical sizes usually mean a catch-all page - use -ac or -fs.
+  troubleshooting:
+    - "Every word 'matches' - the site returns 200 for everything. Add -ac (auto-calibration) or filter by size with -fs."
+    - "Too many errors/timeouts - lower -t and add -rate."
+    - "Remember the URL must contain the FUZZ keyword."
+  security: >-
+    Sends one request per wordlist entry - thousands of requests. Always rate-limit (-rate)
+    and keep threads low on production. Discovery only: PENTRACE does not use ffuf for
+    password or credential fuzzing.
+  related: [whatweb, zap, nuclei]
+  examples:
+    - cmd: ffuf -u http://172.20.0.5:3000/FUZZ -w common.txt -rate 10 -ac
+      note: Directory discovery at 10 requests/second with auto-calibrated filtering.
+    - cmd: ffuf -u http://172.20.0.5:3000/FUZZ -w common.txt -e .bak,.old -mc 200,403
+      note: Also try backup extensions, keep only 200 and 403 responses.
+  references:
+    - https://github.com/ffuf/ffuf#usage
+    - https://github.com/ffuf/ffuf/wiki/CLI-flags
+
+args:
+  - flags: ["-u"]
+    value: url
+    metavar: "<url>"
+    must_contain: FUZZ
+    summary: Target URL containing the FUZZ keyword
+    detail: FUZZ is replaced by each wordlist entry. The URL must be in scope.
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-w"]
+    value: path
+    metavar: "<wordlist>"
+    summary: Wordlist file (optionally path:KEYWORD)
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-X"]
+    value: choice
+    metavar: "<method>"
+    choices: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]
+    summary: HTTP method to use
+    detail: Methods other than GET/HEAD/OPTIONS can change data on the server.
+    impact: low
+    intrusive_values: [POST, PUT, PATCH, DELETE]
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-H"]
+    value: text
+    metavar: '"Name: Value"'
+    summary: Add a request header
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-b"]
+    value: text
+    metavar: '"NAME=VALUE"'
+    summary: Cookie data (for authenticated discovery)
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-d"]
+    value: text
+    metavar: "<data>"
+    summary: POST body data
+    impact: moderate
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-e"]
+    value: list
+    metavar: "<.ext,...>"
+    pattern: '^[A-Za-z0-9.,_-]+$'
+    summary: Also try these extensions (e.g. .php,.bak)
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-mc"]
+    value: text
+    metavar: "<codes>"
+    pattern: '^(all|[0-9,-]+)$'
+    summary: Match these status codes (default 200-299,301,302,307,401,403,405,500)
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-fc"]
+    value: text
+    metavar: "<codes>"
+    pattern: '^[0-9,-]+$'
+    summary: Filter out these status codes
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-fs"]
+    value: text
+    metavar: "<sizes>"
+    pattern: '^[0-9,-]+$'
+    summary: Filter out responses of these sizes (bytes)
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-fw"]
+    value: text
+    metavar: "<counts>"
+    pattern: '^[0-9,-]+$'
+    summary: Filter out responses with these word counts
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-fl"]
+    value: text
+    metavar: "<counts>"
+    pattern: '^[0-9,-]+$'
+    summary: Filter out responses with these line counts
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-ac"]
+    summary: Auto-calibrate filters against catch-all responses
+    impact: low
+    source: https://github.com/ffuf/ffuf/wiki/CLI-flags
+  - flags: ["-rate"]
+    value: int
+    metavar: "<req/s>"
+    min: 1
+    max: 1000
+    summary: Maximum requests per second (ffuf default 0 = unlimited)
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/Performance-and-rate
+  - flags: ["-t"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 100
+    summary: Concurrent threads (default 40)
+    impact: low
+    source: https://github.com/ffuf/ffuf/wiki/Performance-and-rate
+  - flags: ["-p"]
+    value: text
+    metavar: "<seconds|min-max>"
+    pattern: '^\d+(\.\d+)?(-\d+(\.\d+)?)?$'
+    summary: Delay between requests, fixed (0.5) or random range (0.1-2.0)
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/Performance-and-rate
+  - flags: ["-timeout"]
+    value: int
+    metavar: "<seconds>"
+    min: 1
+    max: 120
+    summary: HTTP request timeout (default 10)
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-maxtime"]
+    value: int
+    metavar: "<seconds>"
+    min: 1
+    max: 86400
+    summary: Stop the whole run after this many seconds
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/Performance-and-rate
+  - flags: ["-r"]
+    summary: Follow redirects
+    detail: ffuf does not re-check redirect targets against PENTRACE's scope; redirects could leave scope. Prefer leaving this off.
+    impact: moderate
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-recursion"]
+    summary: Recurse into discovered directories (URL must end in FUZZ)
+    impact: moderate
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-recursion-depth"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 5
+    summary: Maximum recursion depth
+    impact: low
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-x"]
+    value: text
+    metavar: "<proxy>"
+    pattern: '^(http|socks5)://(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$'
+    summary: Send traffic through a local proxy (e.g. Burp at http://127.0.0.1:8080)
+    detail: PENTRACE only allows proxies on this machine.
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-o"]
+    value: path
+    metavar: "<file>"
+    summary: Write results to a file
+    detail: Managed by PENTRACE (evidence store).
+    managed: true
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-of"]
+    value: choice
+    metavar: "<format>"
+    choices: [json, ejson, html, md, csv, ecsv, all]
+    summary: Output file format (default json)
+    impact: passive
+    source: https://github.com/ffuf/ffuf#usage
+  - flags: ["-json"]
+    summary: Print results as JSON lines on stdout
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/CLI-flags
+  - flags: ["-s"]
+    summary: Silent mode - only print results
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/CLI-flags
+  - flags: ["-noninteractive"]
+    summary: Disable ffuf's interactive console
+    detail: Required when another program (PENTRACE) runs ffuf.
+    impact: passive
+    source: https://github.com/ffuf/ffuf/wiki/CLI-flags
+
+profiles:
+  - id: dirs
+    title: Directory and file discovery
+    description: GET requests from a wordlist, auto-calibrated, rate-limited to the assessment's limit, 10 threads.
+    args: ["-u", "{url}", "-w", "{wordlist}", "-ac", "-rate", "{rate}", "-t", "10", "-noninteractive", "-o", "{output}", "-of", "json"]
+    output_ext: json
+    next: Check discovered 401/403 endpoints and admin paths with ZAP or Burp.

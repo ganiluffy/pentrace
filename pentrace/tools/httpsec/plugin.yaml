@@ -1,0 +1,56 @@
+name: httpsec
+display: HTTP Security Check (built-in)
+category: web
+description: Checks security headers, cookie flags, TLS version and redirects of one URL.
+driver: pentrace.tools.httpsec.check
+doc_version: "1"
+base_impact: low
+capabilities: [headers, cookies, tls, redirects, json-output]
+
+manual:
+  overview: >-
+    A small checker built into PENTRACE. It sends one GET request (plus redirects inside the
+    scope) and reports missing security headers, weak cookie flags, missing HTTPS/HSTS and
+    outdated TLS.
+  purpose: >-
+    Quick, low-noise hygiene checks that apply to almost every web application. Results are read
+    directly from the server's response, so they are reliable - but most are hardening advice,
+    not exploitable vulnerabilities.
+  syntax: "httpsec --url <url> --output <file>"
+  install: Built into PENTRACE - nothing to install.
+  output: JSON with the final URL, status, headers, redacted cookies, TLS details and failed checks.
+  interpretation: >-
+    Severity follows common practice: missing HSTS/CSP/frame protection and weak cookie flags are
+    Low, outdated TLS and untrusted certificates Medium, informational items Info.
+  security: One request per redirect hop, like a normal browser visit. Cookie values are never stored.
+  related: [whatweb, zap, nuclei]
+  examples:
+    - cmd: httpsec --url http://127.0.0.1:3000/
+      note: Check one page.
+  references:
+    - https://owasp.org/www-project-secure-headers/
+    - https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+
+args:
+  - flags: ["--url"]
+    value: target
+    metavar: "<url>"
+    summary: Page to check
+    detail: Must be in the active assessment's scope. Redirects are followed only within scope.
+    impact: low
+    source: https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+  - flags: ["--output"]
+    value: path
+    metavar: "<file>"
+    summary: Where to write the JSON result
+    managed: true
+    impact: passive
+    source: https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html
+
+profiles:
+  - id: check
+    title: Security headers, cookies and TLS
+    description: One GET request (plus in-scope redirects); reports missing protections.
+    args: ["--url", "{url}", "--output", "{output}"]
+    output_ext: json
+    next: Fix-or-accept each item; ZAP's passive scan covers many more pages.

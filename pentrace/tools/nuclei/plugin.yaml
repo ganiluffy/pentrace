@@ -1,0 +1,197 @@
+name: nuclei
+display: Nuclei
+category: network/web
+description: Template-based vulnerability checks from ProjectDiscovery.
+exes: [nuclei]
+version_args: ["-version"]
+version_regex: 'Version:\s*v?(\S+)'
+help_args: ["-h"]
+doc_version: "3.x"
+url: https://github.com/projectdiscovery/nuclei/releases
+apt: nuclei
+base_impact: moderate
+capabilities: [template-scan, jsonl-output, rate-limit, stats]
+
+manual:
+  overview: >-
+    Nuclei sends requests defined by YAML templates (thousands are maintained by the community)
+    and reports a finding when a template's matchers succeed. It covers CVEs,
+    misconfigurations, exposed panels, default pages and more, over HTTP, DNS, TCP and other
+    protocols.
+  purpose: >-
+    Fast, repeatable checks for known issues on in-scope hosts and web applications, after
+    Nmap has found which services exist.
+  syntax: "nuclei -u <target> [flags]"
+  install: sudo apt install nuclei
+  output: >-
+    One line per match: [template-id] [protocol] [severity] matched-url [extracted data].
+    With -jsonl every match is a JSON object (template-id, info.severity, matched-at,
+    request/response), which PENTRACE parses into findings.
+  interpretation: >-
+    A match means the template's conditions were met - not that the issue is exploitable.
+    Treat info/low results as leads. Confirm medium and above manually before reporting;
+    PENTRACE imports every match as status "New", never "Confirmed".
+  troubleshooting:
+    - "'no templates provided for scan' - run 'nuclei -ut' to download templates."
+    - "Too many timeouts - lower -rl and -c, or increase -timeout."
+    - "Results flood with info findings - filter with -s medium,high,critical."
+  security: >-
+    Templates send real requests; some tagged intrusive or dos can change data or crash
+    services. PENTRACE blocks the dos tag and requires intrusive permission for intrusive/fuzz.
+    Keep the rate limit low on production systems.
+  related: [nmap, ffuf, zap]
+  examples:
+    - cmd: nuclei -u http://172.20.0.5:3000 -s medium,high,critical -rl 10
+      note: Medium and higher severity checks at 10 requests per second.
+    - cmd: nuclei -u http://172.20.0.5:3000 -tags exposure,misconfig -etags intrusive
+      note: Only exposure/misconfiguration templates, never intrusive ones.
+  references:
+    - https://docs.projectdiscovery.io/tools/nuclei/running
+    - https://github.com/projectdiscovery/nuclei#usage
+
+args:
+  - flags: ["-u", "-target"]
+    value: target
+    metavar: "<target>"
+    summary: Target URL or host to scan
+    detail: Must be in the active assessment's scope.
+    impact: low
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-l", "-list"]
+    value: path
+    metavar: "<file>"
+    summary: Read targets from a file
+    detail: Not accepted from users - a target file would bypass the scope check.
+    managed: true
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-t", "-templates"]
+    value: text
+    metavar: "<template|dir>"
+    pattern: '^[A-Za-z0-9_./,-]+$'
+    summary: Run only these templates or template directories
+    impact: moderate
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-tags"]
+    value: list
+    metavar: "<tags>"
+    pattern: '^[a-z0-9_,-]+$'
+    summary: Run templates with these tags (e.g. cve,exposure)
+    impact: moderate
+    blocked_values: [dos]
+    intrusive_values: [intrusive, fuzz, fuzzing]
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-etags", "-exclude-tags"]
+    value: list
+    metavar: "<tags>"
+    pattern: '^[a-z0-9_,-]+$'
+    summary: Skip templates with these tags (e.g. intrusive,dos)
+    impact: passive
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-s", "-severity"]
+    value: list
+    metavar: "<levels>"
+    choices: [info, low, medium, high, critical, unknown]
+    summary: Only run templates of these severities
+    impact: passive
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-rl", "-rate-limit"]
+    value: int
+    metavar: "<req/s>"
+    min: 1
+    max: 1000
+    summary: Maximum requests per second (nuclei default 150)
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-c", "-concurrency"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 100
+    summary: Templates executed in parallel (default 25)
+    impact: low
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-bs", "-bulk-size"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 100
+    summary: Hosts analysed in parallel per template (default 25)
+    impact: low
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-timeout"]
+    value: int
+    metavar: "<seconds>"
+    min: 1
+    max: 120
+    summary: Seconds to wait before a request times out (default 10)
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-retries"]
+    value: int
+    metavar: "<n>"
+    min: 0
+    max: 5
+    summary: Retries for failed requests (default 1)
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-j", "-jsonl"]
+    summary: Write output as JSON lines
+    detail: PENTRACE uses this to stream findings into the UI as they are found.
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-o", "-output"]
+    value: path
+    metavar: "<file>"
+    summary: Write matches to a file
+    detail: Managed by PENTRACE (evidence store).
+    managed: true
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-stats"]
+    summary: Show scan statistics while running
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-sj", "-stats-json"]
+    summary: Statistics as JSON lines (used for PENTRACE's live progress)
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-si", "-stats-interval"]
+    value: int
+    metavar: "<seconds>"
+    min: 1
+    max: 300
+    summary: Seconds between statistics updates (default 5)
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-ni", "-no-interactsh"]
+    summary: Do not use interactsh out-of-band servers
+    detail: >-
+      By default some templates make the target contact public interactsh servers (OAST), which
+      sends data about the target outside your network. PENTRACE profiles always disable this.
+    impact: passive
+    source: https://docs.projectdiscovery.io/tools/nuclei/running
+  - flags: ["-silent"]
+    summary: Show findings only
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-nc", "-no-color"]
+    summary: Disable coloured output
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+  - flags: ["-ut", "-update-templates"]
+    summary: Download or update the community templates
+    detail: Contacts GitHub, not the target.
+    impact: passive
+    source: https://github.com/projectdiscovery/nuclei#usage
+
+profiles:
+  - id: safe
+    title: Safe vulnerability checks
+    description: All severities, intrusive/dos/fuzz templates excluded, rate-limited to the assessment's limit.
+    args: ["-u", "{target}", "-etags", "intrusive,dos,fuzz", "-rl", "{rate}", "-c", "10", "-j", "-o", "{output}", "-ni", "-stats", "-sj", "-si", "5", "-nc"]
+    output_ext: jsonl
+    next: Review each match in Findings; confirm medium and above manually before reporting.
+  - id: high
+    title: High and critical only
+    description: Only high and critical severity templates, non-intrusive.
+    args: ["-u", "{target}", "-s", "high,critical", "-etags", "intrusive,dos,fuzz", "-rl", "{rate}", "-c", "10", "-j", "-o", "{output}", "-ni", "-stats", "-sj", "-si", "5", "-nc"]
+    output_ext: jsonl

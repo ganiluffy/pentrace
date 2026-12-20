@@ -1,0 +1,9 @@
+name: java
+display: Java JDK
+category: burp
+description: Builds the PENTRACE Burp extension (Milestone 6).
+exes: [java]
+version_args: ["-version"]
+version_regex: 'version "([^"]+)"'
+url: https://adoptium.net/
+apt: default-jdk

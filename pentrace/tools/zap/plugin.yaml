@@ -1,0 +1,143 @@
+name: zap
+display: OWASP ZAP
+category: web
+description: Web application scanner - proxy, spider, passive and active scanning via API.
+aliases: [zaproxy, owasp-zap]
+exes: [zaproxy, zap.sh]
+version_args: ["-version"]
+version_regex: '(\d+\.\d+\.\d+)'
+help_args: ["-help"]
+doc_version: "2.15"
+url: https://www.zaproxy.org/download/
+apt: zaproxy
+base_impact: low
+capabilities: [proxy, spider, passive-scan, active-scan, api, alerts]
+
+manual:
+  overview: >-
+    OWASP ZAP (Zed Attack Proxy) sits between a browser and a web application, records
+    traffic, spiders the site and scans it. Passive scanning only inspects traffic it sees;
+    active scanning sends attack payloads. It can run headless ("daemon") and be driven by its
+    REST API, which is how PENTRACE uses it (Milestone 5).
+  purpose: >-
+    Broad web-application testing: missing security headers, cookie flags, information
+    leaks (passive) and injection/XSS checks (active, with permission).
+  syntax: "zap.sh -daemon -host 127.0.0.1 -port <port> -config api.key=<key>"
+  install: sudo apt install zaproxy
+  output: >-
+    Alerts with name, risk (High/Medium/Low/Informational), confidence, URL, parameter,
+    evidence and solution. PENTRACE retrieves them through the API and imports reports.
+  interpretation: >-
+    Risk is ZAP's estimate of impact; confidence is how sure it is. Low-confidence alerts
+    are frequently false positives. Passive alerts (headers, cookies) are usually accurate;
+    active-scan alerts need manual confirmation.
+  troubleshooting:
+    - "Port already in use - choose another -port (8080 is often taken by Burp)."
+    - "API calls rejected - the API key must match -config api.key."
+    - "Java errors - ZAP needs a supported Java runtime (bundled with the installers)."
+  security: >-
+    Passive scanning and spidering are low impact. Active scanning sends attack payloads and
+    can modify data - PENTRACE requires intrusive permission. The API is bound to 127.0.0.1
+    with a key; never disable the API key.
+  related: [burp, nuclei, ffuf]
+  examples:
+    - cmd: zap.sh -daemon -host 127.0.0.1 -port 8090 -config api.key=CHANGE_ME
+      note: Start ZAP headless with its API on localhost only.
+  references:
+    - https://www.zaproxy.org/docs/desktop/cmdline/
+    - https://www.zaproxy.org/docs/api/
+
+args:
+  - flags: ["-daemon"]
+    summary: Start without a UI, API only
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-host"]
+    value: text
+    metavar: "<address>"
+    pattern: '^(127\.0\.0\.1|localhost|::1)$'
+    summary: Address the proxy/API listens on
+    detail: PENTRACE only allows loopback so the scanner API is never exposed to the network.
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-port"]
+    value: int
+    metavar: "<port>"
+    min: 1024
+    max: 65535
+    summary: Port the proxy/API listens on
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-config"]
+    value: text
+    metavar: "<key=value>"
+    pattern: '^[A-Za-z0-9_.\[\]()]+=[^\s]*$'
+    summary: Override a configuration option (e.g. api.key=...)
+    impact: passive
+    blocked_values: ["api.disablekey=true"]
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-quickurl"]
+    value: url
+    metavar: "<url>"
+    summary: Spider and actively attack this URL, then exit
+    detail: Runs an active scan - intrusive.
+    impact: intrusive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-quickout"]
+    value: path
+    metavar: "<file>"
+    summary: Write the quick-scan report to a file
+    managed: true
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-quickprogress"]
+    summary: Show progress of the quick scan
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-newsession"]
+    value: path
+    metavar: "<path>"
+    summary: Create a new session at this path
+    managed: true
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-dir"]
+    value: path
+    metavar: "<dir>"
+    summary: Use this home directory
+    managed: true
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-cmd"]
+    summary: Run inline (no UI, no daemon) and exit when done
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+  - flags: ["-autorun"]
+    value: path
+    metavar: "<plan.yaml>"
+    summary: Run an Automation Framework plan
+    detail: PENTRACE writes the plan itself, limited to the target's origin.
+    managed: true
+    source: https://www.zaproxy.org/docs/desktop/addons/automation-framework/
+  - flags: ["-version"]
+    summary: Print the version and exit
+    impact: passive
+    source: https://www.zaproxy.org/docs/desktop/cmdline/
+
+profiles:
+  - id: baseline
+    title: Spider + passive scan
+    description: >-
+      Crawls the site for up to 5 minutes and reports what ZAP's passive rules see in the
+      traffic (headers, cookies, information leaks). No attack payloads.
+    args: ["-cmd", "-autorun", "{plan}"]
+    scope_params: [url]
+    output_ext: json
+    next: Review alerts; run 'full' only with written permission for active testing.
+  - id: full
+    title: Spider + passive + active scan (intrusive)
+    description: >-
+      Baseline plus ZAP's active scanner (attack payloads: injection, XSS, path traversal),
+      at most 30 minutes, 2 threads, delayed to the assessment's rate limit.
+    args: ["-cmd", "-autorun", "{plan}"]
+    scope_params: [url]
+    impact: intrusive
+    output_ext: json
+    next: Confirm each active-scan alert by hand before reporting it.

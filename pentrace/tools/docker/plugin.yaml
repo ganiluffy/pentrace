@@ -1,0 +1,9 @@
+name: docker
+display: Docker
+category: lab
+description: Runs the local practice lab (OWASP Juice Shop).
+exes: [docker]
+version_args: ["--version"]
+version_regex: 'version (\S+?),'
+url: https://docs.docker.com/get-docker/
+apt: docker.io

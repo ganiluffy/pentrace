@@ -1,0 +1,176 @@
+name: sqlmap
+display: SQLMap
+category: web
+description: Automatic SQL injection detection (lab use only in PENTRACE).
+exes: [sqlmap]
+version_args: ["--version"]
+version_regex: '(\d+\.\d+[\w.#-]*)'
+help_args: ["-h"]
+doc_version: "1.8"
+url: https://github.com/sqlmapproject/sqlmap
+apt: sqlmap
+base_impact: intrusive
+requires_lab: true  # PENTRACE runs sqlmap only in an isolated lab assessment
+capabilities: [sqli-detection]
+
+manual:
+  overview: >-
+    sqlmap detects SQL injection by sending crafted payloads to parameters and observing
+    responses (boolean, error, union, stacked, time-based and inline techniques). It can also
+    take over databases - PENTRACE deliberately does not allow that.
+  purpose: >-
+    Confirm whether a parameter flagged by ZAP, Burp or Nuclei is injectable, in an isolated
+    lab or explicitly authorized environment.
+  syntax: "sqlmap -u <url> [options]"
+  install: Pre-installed. Otherwise sudo apt install sqlmap
+  output: >-
+    sqlmap reports each tested parameter and, if injectable, the technique, payload and
+    detected database type. Session data and logs go to the output directory.
+  interpretation: >-
+    "parameter X is vulnerable" with a working payload is strong evidence. "might be
+    injectable" or heuristic messages are leads only - confirm before reporting.
+  troubleshooting:
+    - "'all tested parameters do not appear to be injectable' - try --level 2 or check the parameter actually reaches the database."
+    - "WAF/IPS detected - stop and confirm with the system owner; bypassing protections is out of scope."
+  security: >-
+    Always intrusive: payloads can cause errors, slow queries or (at risk 3) modify data.
+    PENTRACE requires intrusive permission, limits risk to 1-2 and blocks data extraction,
+    file access and OS/SQL shell options entirely.
+  related: [zap, nuclei]
+  examples:
+    - cmd: sqlmap -u "http://172.20.0.5:3000/rest/products/search?q=1" --batch --level 1 --risk 1
+      note: Test the q parameter with the least invasive settings, no interactive questions.
+  references:
+    - https://github.com/sqlmapproject/sqlmap/wiki/Usage
+
+args:
+  - flags: ["-u", "--url"]
+    value: url
+    metavar: "<url>"
+    summary: Target URL (with the parameters to test)
+    impact: intrusive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--data"]
+    value: text
+    metavar: "<body>"
+    summary: POST body to test
+    impact: intrusive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--cookie"]
+    value: text
+    metavar: "<cookie>"
+    summary: Cookie header (for authenticated pages)
+    impact: low
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["-p"]
+    value: text
+    metavar: "<param>"
+    pattern: '^[A-Za-z0-9_.,\[\]-]+$'
+    summary: Only test these parameters
+    impact: low
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--level"]
+    value: int
+    metavar: "<1-5>"
+    min: 1
+    max: 5
+    summary: Test depth - higher tests more payloads and headers (default 1)
+    impact: intrusive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--risk"]
+    value: choice
+    metavar: "<1-3>"
+    choices: ["1", "2", "3"]
+    summary: Payload risk (default 1); 3 adds OR-based payloads that can modify data
+    impact: intrusive
+    blocked_values: ["3"]
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--technique"]
+    value: text
+    metavar: "<BEUSTQ>"
+    pattern: '^[BEUSTQ]+$'
+    summary: Techniques to use (Boolean, Error, Union, Stacked, Time, inline Query)
+    impact: intrusive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--batch"]
+    summary: Never ask questions - use default answers
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--threads"]
+    value: int
+    metavar: "<n>"
+    min: 1
+    max: 10
+    summary: Concurrent requests (default 1)
+    impact: low
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--delay"]
+    value: float
+    metavar: "<seconds>"
+    min: 0
+    max: 60
+    summary: Delay between requests
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--timeout"]
+    value: float
+    metavar: "<seconds>"
+    min: 1
+    max: 300
+    summary: Connection timeout (default 30)
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--answers"]
+    value: text
+    metavar: '"question=answer,..."'
+    pattern: '^[a-z]+=[YNyn](,[a-z]+=[YNyn])*$'
+    summary: Predefined answers to sqlmap's questions (e.g. follow=N)
+    detail: PENTRACE answers 'follow=N' so sqlmap never follows a redirect, which could leave scope.
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--random-agent"]
+    summary: Use a random browser User-Agent
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--dbms"]
+    value: text
+    metavar: "<dbms>"
+    pattern: '^[A-Za-z ]+$'
+    summary: Only test payloads for this database type (e.g. MySQL)
+    impact: passive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--banner", "--current-db", "--current-user"]
+    summary: Retrieve the DBMS banner / current database / current user
+    detail: Minimal proof of impact without reading application data.
+    impact: intrusive
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--output-dir"]
+    value: path
+    metavar: "<dir>"
+    summary: Directory for session files and logs
+    detail: Managed by PENTRACE (evidence store).
+    managed: true
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--dbs", "--tables", "--columns", "--schema", "--count"]
+    summary: Enumerate databases / tables / columns
+    detail: Not allowed - PENTRACE proves injection without mapping or extracting data.
+    impact: forbidden
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--dump", "--dump-all", "--passwords", "--users", "--privileges", "--search"]
+    summary: Extract data, users, password hashes or privileges
+    detail: Not allowed - PENTRACE never extracts database contents or credentials.
+    impact: forbidden
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+  - flags: ["--os-shell", "--os-cmd", "--os-pwn", "--sql-shell", "--sql-query", "--file-read", "--file-write", "--file-dest", "--reg-read", "--reg-add"]
+    summary: OS command execution, SQL shells, file and registry access
+    detail: Not allowed - post-exploitation is outside PENTRACE's scope.
+    impact: forbidden
+    source: https://github.com/sqlmapproject/sqlmap/wiki/Usage
+
+profiles:
+  - id: detect
+    title: Detect SQL injection (lab)
+    description: Least invasive detection, single thread, never follows redirects, no data access. Isolated-lab assessments only; requires intrusive permission.
+    args: ["-u", "{url}", "--batch", "--level", "1", "--risk", "1", "--threads", "1", "--answers", "follow=N", "--output-dir", "{output}"]
+    output_ext: dir
+    next: If injectable, record the payload as evidence and stop - do not extract data.

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ a.code }} {{ a.name }} - PENTRACE report</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e6e6e6; --dim:#9aa3b2;
+          --crit:#b91c1c; --high:#ff6b6b; --med:#fb923c; --low:#facc15; --info:#60a5fa; --ok:#4ade80; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#ffffff; --panel:#f6f7f9; --line:#dde1e7; --text:#1b1f24; --dim:#5b6472; }
+  }
+  @page { size: A4; margin: 16mm 14mm; }
+  @media print {  /* paper and PDF: always light */
+    :root { --bg:#ffffff; --panel:#f6f7f9; --line:#dde1e7; --text:#1b1f24; --dim:#5b6472; }
+    main { padding: 0; max-width: none; }
+    .finding, .tile, tr { break-inside: avoid; }
+    h2 { break-after: avoid; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+         background:var(--bg); color:var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .dim { color: var(--dim); }
+  .grid { display:grid; grid-template-columns: max-content 1fr; gap: 4px 20px; }
+  .tiles { display:flex; gap:12px; flex-wrap:wrap; margin-top: 16px; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 16px; min-width:110px; }
+  .tile b { display:block; font-size:24px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align:left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; }
+  code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; word-break: break-all; }
+  .sev { display:inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 700; font-size: 12px; color:#111; }
+  .sev-critical { background: var(--crit); color:#fff; } .sev-high { background: var(--high); }
+  .sev-medium { background: var(--med); } .sev-low { background: var(--low); } .sev-info { background: var(--info); }
+  .finding { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding: 14px 18px; margin: 12px 0; }
+  .finding h3 { margin: 0 0 8px; font-size: 16px; }
+  .finding .grid > :nth-child(even) { white-space: pre-line; }
+  .note { background:var(--panel); border-left: 3px solid var(--low); padding: 8px 14px; margin-top: 16px; }
+  footer { margin-top: 48px; font-size: 13px; }
+</style>
+</head>
+<body><main>
+<h1>{{ a.name }}</h1>
+<div class="dim">Assessment {{ a.code }} · generated {{ generated.strftime("%Y-%m-%d %H:%M UTC") }} by PENTRACE {{ version }}</div>
+
+<h2>Summary</h2>
+<div class="tiles">
+  {% for sev, n in counts.items() %}<div class="tile"><span class="sev sev-{{ sev }}">{{ sev|upper }}</span><b>{{ n }}</b></div>{% endfor %}
+  <div class="tile"><span class="dim">Hosts</span><b>{{ assets|length }}</b></div>
+  <div class="tile"><span class="dim">Jobs</span><b>{{ jobs|length }}</b></div>
+</div>
+<p class="note">Findings are scanner results awaiting human review unless their status says
+otherwise. Counts exclude findings marked false positive.</p>
+
+<h2>Authorization and scope</h2>
+<div class="grid">
+  <span class="dim">Organization</span><span>{{ a.organization }}</span>
+  <span class="dim">Authorized by</span><span>{{ a.authorized_by }}</span>
+  <span class="dim">Valid</span><span>{{ a.valid_from.strftime("%Y-%m-%d") }} to {{ a.valid_until.strftime("%Y-%m-%d") }}</span>
+  <span class="dim">Status</span><span>{{ a.status }}</span>
+  <span class="dim">Targets</span><span class="mono">{% for t in a.targets %}{{ t.value }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+  <span class="dim">Allowed ports</span><span class="mono">{{ a.allowed_ports or "any" }}</span>
+  <span class="dim">Intrusive tests</span><span>{{ "permitted" if a.intrusive_allowed else "not permitted" }}</span>
+</div>
+
+<h2>Findings</h2>
+{% for f in findings %}
+<div class="finding">
+  <h3><span class="sev sev-{{ f.severity }}">{{ f.severity|upper }}</span> {{ f.code }} · {{ f.title }}</h3>
+  <div class="grid">
+    <span class="dim">Status</span><span>{{ f.status }} · confidence {{ f.confidence }}</span>
+    {% if f.port %}<span class="dim">Where</span><span class="mono">{{ f.ip }}:{{ f.port }}/{{ f.protocol }}</span>{% endif %}
+    {% if f.url %}<span class="dim">URL</span><span class="mono">{{ f.url }}</span>{% endif %}
+    {% if f.cwe %}<span class="dim">CWE</span><span>{{ f.cwe }}</span>{% endif %}
+    {% if f.cve %}<span class="dim">CVE</span><span>{{ f.cve }}</span>{% endif %}
+    <span class="dim">Description</span><span>{{ f.description }}</span>
+    {% if f.reproduction %}<span class="dim">Reproduce</span><span class="mono">{{ f.reproduction }}</span>{% endif %}
+    {% if f.remediation %}<span class="dim">Remediation</span><span>{{ f.remediation }}</span>{% endif %}
+    {% if f.references %}<span class="dim">References</span><span class="mono">{{ f.references }}</span>{% endif %}
+    <span class="dim">Seen</span><span>{{ f.seen_count }}× · last {{ f.last_seen.strftime("%Y-%m-%d %H:%M") }} · {{ f.tool }}</span>
+    {% for e in f.evidence %}<span class="dim">Evidence</span><span class="mono">{{ e.code }} {{ e.kind }} sha256:{{ e.sha256 }}</span>{% endfor %}
+  </div>
+</div>
+{% else %}<p class="dim">No findings.</p>{% endfor %}
+
+<h2>Assets and services</h2>
+{% if assets %}
+<table><tr><th>Address</th><th>Hostname</th><th>Port</th><th>Service</th><th>Software</th></tr>
+{% for a_ in assets %}{% for sv in a_.services|sort(attribute="port") %}
+<tr><td class="mono">{{ a_.address if loop.first }}</td><td>{{ a_.hostname if loop.first }}</td>
+<td class="mono">{{ sv.port }}/{{ sv.protocol }}</td><td>{{ sv.name }}</td><td>{{ sv.label }}</td></tr>
+{% else %}<tr><td class="mono">{{ a_.address }}</td><td>{{ a_.hostname }}</td><td colspan="3" class="dim">no open ports</td></tr>
+{% endfor %}{% endfor %}
+</table>
+{% else %}<p class="dim">No assets discovered.</p>{% endif %}
+
+<h2>Tool executions</h2>
+{% if jobs %}
+<table><tr><th>Job</th><th>Tool</th><th>Status</th><th>Started (UTC)</th><th>Exact command</th></tr>
+{% for j in jobs %}
+<tr><td>{{ j.code }}</td><td>{{ j.tool }} {{ j.tool_version }}</td><td>{{ j.status }}{% if j.exit_code is not none %} ({{ j.exit_code }}){% endif %}</td>
+<td>{{ j.started_at.strftime("%Y-%m-%d %H:%M:%S") if j.started_at else "-" }}</td>
+<td class="mono">{{ (j.argv|fromjson)|join(" ") }}</td></tr>
+{% endfor %}</table>
+{% else %}<p class="dim">No tools were run.</p>{% endif %}
+
+<footer class="dim">Raw tool output for every job is kept as evidence, with SHA-256 hashes,
+in the PENTRACE data directory. Verify with <code>pentrace evidence verify</code>.</footer>
+</main></body>
+</html>

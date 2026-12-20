@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]  # GitHub has no Kali runner; Ubuntu (Debian-based) is closest
+        python: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Nmap and TShark so the real-tool tests run
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y nmap tshark
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy pentrace
+      - run: pytest -q
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+        working-directory: dashboard
+      - run: npm run build  # type-check + production build into pentrace/dashboard/static
+        working-directory: dashboard
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-static
+          path: pentrace/dashboard/static
+
+  package:
+    needs: dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4  # ship the UI that was just built from source
+        with:
+          name: dashboard-static
+          path: pentrace/dashboard/static
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build  # sdist + wheel into dist/
+      - name: Check the wheel carries the non-Python files
+        run: |
+          python - <<'EOF'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          need = ["pentrace/dashboard/static/index.html", "pentrace/tools/nmap/plugin.yaml",
+                  "pentrace/tools/zap/prepare.py", "pentrace/reporting/templates/report.html.j2"]
+          missing = [n for n in need if n not in names]
+          assert not missing, missing
+          assert any(n.startswith("pentrace/dashboard/static/assets/") for n in names)
+          print(len(names), "files, all required ones present")
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  smoke:  # install the built wheel (not the source tree) and use it end to end
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]  # GitHub has no Kali runner; Ubuntu (Debian-based) is closest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src  # only for the test fixture; the package comes from the wheel
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - run: pip install dist/*.whl
+      - name: CLI from the installed wheel
+        working-directory: ${{ runner.temp }}
+        env:
+          PENTRACE_HOME: ${{ runner.temp }}/pentrace-home
+        run: |
+          set -e
+          pentrace version
+          pentrace doctor
+          pentrace assessment new --name Smoke --organization CI --authorized-by CI -t 127.0.0.1
+          pentrace import burp "$GITHUB_WORKSPACE/src/tests/fixtures/burp_issues.xml"
+          pentrace findings
+          pentrace evidence verify
+          pentrace report --out report.html
+          grep -q "Cross-site scripting" report.html
+          pentrace ai explain F-0001 --preview > /dev/null
+
+  release:  # on a version tag: attach the wheel, sdist and Burp extension to a GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, smoke, burp-extension]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match pentrace.__version__
+        run: test "v$(python3 -c 'import pentrace; print(pentrace.__version__)')" = "$GITHUB_REF_NAME"
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes artifacts/*.whl artifacts/*.tar.gz artifacts/pentrace-burp.jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  burp-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: gradle -p extensions/burp jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pentrace-burp
+          path: extensions/burp/build/libs/pentrace-burp.jar

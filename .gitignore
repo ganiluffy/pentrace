@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+*.db
+data/
+reports/
+evidence/
+build/
+dist/
+# tool installers downloaded into this folder (too large for GitHub)
+*.exe
+*.zip

@@ -1,0 +1,53 @@
+name: screenshot
+display: Web Screenshot (built-in, Playwright)
+category: web
+description: Full-page screenshot of a URL in headless Chromium; out-of-scope requests are blocked.
+driver: pentrace.tools.screenshot.shot
+python_module: playwright
+url: https://playwright.dev/python/docs/intro
+doc_version: "1"
+base_impact: low
+capabilities: [screenshot, scope-enforced-browser]
+
+manual:
+  overview: >-
+    Opens a page in a headless Chromium browser and saves a full-page PNG as evidence. Every
+    request the page makes - scripts, images, redirects - is checked against the assessment's
+    scope first; anything outside it is blocked.
+  purpose: Visual evidence of what a web page shows (login pages, error pages, admin panels).
+  syntax: "screenshot --url <url> --output <file.png>"
+  install: "Installed by install.sh. By hand: pipx inject pentrace playwright, then ~/.local/share/pipx/venvs/pentrace/bin/python -m playwright install --with-deps chromium"
+  output: A PNG image, stored as evidence with its SHA-256.
+  interpretation: A picture only - it is evidence for other findings, not a finding by itself.
+  security: >-
+    Like one browser visit. Third-party content (CDNs, analytics) is blocked unless it is in
+    scope, so pages may look incomplete.
+  related: [httpsec, whatweb, zap]
+  examples:
+    - cmd: screenshot --url http://127.0.0.1:3000/
+      note: Capture the home page.
+  references:
+    - https://playwright.dev/python/docs/network
+
+args:
+  - flags: ["--url"]
+    value: target
+    metavar: "<url>"
+    summary: Page to capture
+    impact: low
+    source: https://playwright.dev/python/docs/network
+  - flags: ["--output"]
+    value: path
+    metavar: "<file.png>"
+    summary: Where to save the PNG
+    managed: true
+    impact: passive
+    source: https://playwright.dev/python/docs/network
+
+profiles:
+  - id: page
+    title: Full-page screenshot
+    description: One page load in headless Chromium; out-of-scope requests blocked.
+    args: ["--url", "{url}", "--output", "{output}"]
+    output_ext: png
+    next: Attach the screenshot to the related finding in the report.
